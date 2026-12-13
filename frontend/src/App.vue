@@ -1,0 +1,60 @@
+<!-- Общая навигация, выход и сохранение экранов чата и OCR в пределах входа. -->
+<script setup>
+import { onBeforeUnmount, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { api, clearAuth, getToken, getUsername } from './api'
+
+const router = useRouter()
+let currentToken = getToken()
+
+function syncSession() {
+  // При смене пользователя в соседней вкладке удаляем и локальные черновики.
+  if (getToken() !== currentToken) location.reload()
+}
+
+onMounted(() => window.addEventListener('storage', syncSession))
+onBeforeUnmount(() => window.removeEventListener('storage', syncSession))
+router.afterEach(() => { currentToken = getToken() })
+
+function logout() {
+  // Запрос уходит с прежним токеном. Закрываем экран сразу, даже без связи.
+  api('/auth/logout', { method: 'POST' }).catch(() => {})
+  clearAuth()
+  router.replace('/login')
+}
+</script>
+
+<template>
+  <router-view v-slot="{ Component, route }">
+    <component v-if="route.name === 'login'" :is="Component" />
+    <div v-else-if="Component" class="workspace">
+      <header class="topbar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>AI Test 2</div>
+        <nav class="sections" aria-label="Разделы">
+          <router-link to="/chat">
+            <svg viewBox="0 0 24 24"><path d="M5 18H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4zM7 9h10M7 13h6"/></svg>
+            Чат
+          </router-link>
+          <router-link to="/ocr">
+            <svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M8 9h8m-8 3h8m-8 3h5"/></svg>
+            Распознавание
+          </router-link>
+          <router-link v-if="route.meta.session?.is_admin" to="/admin">
+            <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+            Настройки
+          </router-link>
+        </nav>
+        <div class="account">
+          <span>{{ route.meta.session?.username || getUsername() }}</span>
+          <button class="ghost" @click="logout">Выйти</button>
+        </div>
+      </header>
+      <div class="content">
+        <!-- При выходе ветка целиком размонтируется вместе с кэшем и запросами. -->
+        <KeepAlive include="ChatView,OcrView">
+          <component :is="Component" />
+        </KeepAlive>
+      </div>
+    </div>
+  </router-view>
+</template>

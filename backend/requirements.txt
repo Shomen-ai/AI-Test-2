@@ -1,0 +1,14 @@
+# Python 3.11. Сервер, извлечение текста и тесты. Для чата нужны дополнительные зависимости.
+fastapi==0.168.0
+uvicorn==0.56.0
+anyio==4.14.2
+sse-starlette==3.8.0
+pydantic==2.13.4
+python-dotenv==1.2.2
+oracledb==26.2.0
+pypdfium2==5.13.0
+Pillow==12.3.0
+python-docx==1.2.0
+lxml==6.0.2
+tesserocr==2.13.0
+httpx==0.28.1

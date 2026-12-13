@@ -1,0 +1,120 @@
+/* Система оформления. Общая палитра, типографика, навигация и состояния контролов. */
+:root {
+  --navy:#002664; --accent:#0f4dbc; --soft:#ecf1fa; --panel:#fff; --bg:#f4f6fb;
+  --ink:#17243a; --muted:#58667e; --line:#d6dce6; --danger:#ac2323; --radius:8px;
+  font:16px/1.5 Arial, Helvetica, sans-serif; color:var(--ink); background:var(--bg)
+}
+* { box-sizing:border-box; min-width:0 }
+html, body, #app { margin:0; height:100% }
+body { font-size:15px }
+h1,h2,h3,p { margin:0 }
+h1,h2 { color:var(--navy); line-height:1.2; letter-spacing:-.02em }
+h1 { font-size:25px }
+h2 { font-size:20px }
+a { color:var(--accent); text-decoration:none }
+button,input,textarea,select { color:inherit; font:inherit; border:1px solid var(--line); background:white; border-radius:5px; padding:9px 12px }
+button,select,input[type=checkbox],summary { cursor:pointer }
+button { font-size:14px; font-weight:bold; display:inline-flex; align-items:center; justify-content:center; gap:9px }
+button:enabled:hover { background:var(--soft); color:var(--accent) }
+button:disabled { opacity:.48; cursor:default }
+.primary { color:white; background:var(--accent); border-color:var(--accent) }
+button.primary:enabled:hover { color:white; background:#0c3f9c }
+input[type=checkbox] { width:16px; height:16px; accent-color:var(--accent); vertical-align:middle }
+:focus-visible { outline:3px solid #5bc4e0; outline-offset:2px }
+.hint,small { color:var(--muted); font-size:14px }
+.card,.login-card { background:white; border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 3px 14px #00266408 }
+.banner { padding:10px 18px; color:#21562f; background:#e9f6ec }
+.warn { color:#784206; background:#fff3dd }
+.error { color:var(--danger); background:#fff1f1; padding:10px; overflow-wrap:anywhere }
+
+/* Единая шапка остаётся видна при прокрутке любой рабочей области. */
+.workspace { height:100%; display:grid; grid-template-rows:auto minmax(0,1fr) }
+.topbar,.brand,.sections,.account,.sections a { display:flex; align-items:center }
+.topbar { background:var(--navy); color:white; padding:0 28px; gap:clamp(24px,6vw,92px); min-height:68px }
+.brand { font-size:21px; font-weight:bold; letter-spacing:-.04em; gap:12px; white-space:nowrap; flex-shrink:0 }
+.brand-mark { display:inline-block; width:31px; height:30px; background:linear-gradient(125deg,#5bc4e0 0 29%, transparent 29% 38%,currentColor 38% 58%,transparent 58% 67%,currentColor 67%); clip-path:polygon(0 100%,56% 0,100% 0,44% 100%);flex-shrink:0 }
+.sections { align-self:stretch; gap:6px; flex-shrink:0 }
+.sections a { gap:9px; color:#d9e3f4; padding:0 17px; height:100%; position:relative; font-weight:bold }
+.sections a:hover,.sections .router-link-active { background:#ffffff12; color:white }
+.sections .router-link-active::after { content:''; position:absolute; inset:auto 12px 0; height:3px; background:#5bc4e0 }
+.topbar svg,.chat-layout svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0 }
+.account { margin-left:auto; gap:18px; font-size:14px }
+.account span,.dialog-title,.model,.chat-head h1 { text-overflow:ellipsis; overflow:hidden; white-space:nowrap }
+.ghost { background:transparent; color:white; border:1px solid #ffffff50; padding:6px 12px }
+.content { overflow:auto }
+.page,.admin-page { max-width:1220px; margin:auto; padding:32px 22px 54px }
+.page-head { margin-bottom:22px }
+
+/* Вход и регистрация. Ритм линий рисуется CSS, без сторонних файлов. */
+.login-page { min-height:100%; display:grid; place-items:center; padding:24px;
+  background:repeating-radial-gradient(ellipse 165% 120% at 130% 137%,transparent 0 27px,#ffffff12 28px 29px,transparent 30px 45px),linear-gradient(130deg,var(--navy) 15%,#0f4dbc 100%) }
+.login-card { width:min(400px,100%); padding:36px; display:grid; gap:19px; box-shadow:0 20px 70px #001a4a40 }
+.login-card .brand {color:var(--accent); margin-bottom:10px}
+.login-card label { display:grid; gap:6px; font-size:14px }
+.tabs { display:flex; background:var(--soft); padding:4px; border-radius:6px }
+.tabs button { flex:1; border:none; background:none; color:var(--muted) }
+.tabs .active { background:white; color:var(--accent); box-shadow:0 1px 5px #00266422 }
+
+/* Чат. История и переписка прокручиваются независимо. */
+.chat-layout { display:grid; height:100%; grid-template-columns:278px 1fr; background:white }
+.sidebar,.chat-main { display:flex; flex-direction:column; min-height:0 }
+.sidebar { background:var(--bg); border-right:1px solid var(--line) }
+.sidebar-head { padding:22px 18px 12px; display:flex; gap:10px }
+.sidebar-head .primary {flex:1}
+.mobile-history { display:none }
+.dialog-list { padding:10px 12px; overflow:auto }
+.dialog-list h2 { font-size:13px; color:var(--muted); margin:10px 12px; font-weight:normal }
+.dialog-list p { padding:12px }
+.dialog-item { display:flex; align-items:center; border-radius:6px; margin-bottom:4px }
+.dialog-item button { background:none; border:none; font-weight:normal }
+.dialog-item.active,.dialog-item:hover { background:#e1eaf9; color:var(--navy) }
+.dialog-title {display:block; text-align:left; flex:1; padding:11px 12px}
+.dialog-item.active .dialog-title { font-weight:bold }
+.del { color:var(--muted); padding:8px }
+.del svg {width:16px}
+.chat-head { padding:17px 26px; display:flex; justify-content:space-between; align-items:center; gap:14px; border-bottom:1px solid #e8ecf3 }
+.chat-head h1 {font-size:18px}
+.model { max-width:47%; font-size:13px; color:var(--muted) }
+.messages { display:flex; flex-direction:column; gap:24px; flex:1; overflow:auto; padding:28px max(24px, (100% - 810px)/2) }
+.empty-chat { margin:auto; text-align:center; padding:20px 0; color:var(--muted) }
+.empty-chat .brand-mark { width:54px;height:53px;color:var(--accent) }
+.empty-chat h2 { margin:16px 0 10px; font-size:30px }
+.msg { display:flex; flex-direction:column; align-items:flex-start }
+.msg.user { align-items:flex-end }
+.bubble,.thinking { white-space:pre-wrap; overflow-wrap:anywhere; max-width:100%; line-height:1.65 }
+.user .bubble { padding:12px 18px; background:var(--soft); color:var(--navy); max-width:86%; border-radius:12px 12px 3px 12px }
+.thinking,.typing { color:var(--muted); font-size:14px }
+.thinking pre { white-space:pre-wrap; font:inherit }
+.composer { border:1px solid #bdcbe2; width:min(810px,calc(100% - 48px)); margin:16px auto 26px;
+  border-radius:12px; padding:13px; box-shadow:0 4px 20px #0026640c }
+.composer:focus-within { border-color:var(--accent) }
+.composer textarea { resize:vertical; display:block; width:100%; min-height:62px; max-height:22vh; outline:none; border:none; padding:5px 6px }
+.composer-actions,.think-toggle { display:flex; align-items:center; gap:10px }
+.composer-actions .primary { margin-left:auto }
+.key-hint { font-size:12px; padding-left:6px }
+.think-toggle {font-size:13px}
+
+/* На узком экране история раскрывается над чатом, а вкладки получают свою строку. */
+@media(max-width:850px) {
+  .topbar { flex-wrap:wrap; padding:10px 16px 0; gap:8px }
+  .sections { order:3; width:100%; height:43px; gap:2px }
+  .sections a { padding:0 10px; font-size:14px }
+  .account { max-width:50%; gap:8px }
+  .chat-layout { grid-template-columns:1fr; grid-template-rows:auto 1fr }
+  .sidebar { border-right:0; border-bottom:1px solid var(--line) }
+  .sidebar-head {padding:10px 16px}
+  .mobile-history { display:inline-flex }
+  .dialog-list { display:none; max-height:28vh }
+  .dialog-list.open { display:block }
+  .chat-head { padding:10px 16px }
+  .key-hint {display:none}
+  .composer {width:calc(100% - 24px); margin:8px auto 12px; padding:8px}
+  .messages {padding:16px}
+  .page,.login-card {padding:18px}
+}
+@media(max-width:490px) {
+  .sections a {flex:1;justify-content:center;padding:0 4px;font-size:13px}
+  .sections svg {display:none}
+  .empty-chat h2 { font-size:22px }
+  .account .ghost,.composer-actions button { padding:6px 8px }
+}

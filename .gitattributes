@@ -1,0 +1,5 @@
+# Сохраняем исходники в LF, командные файлы Windows в CRLF и тестовые образцы без преобразований.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.pdf binary
+*.png binary
