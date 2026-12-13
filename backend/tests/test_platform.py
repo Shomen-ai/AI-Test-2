@@ -57,12 +57,33 @@ class PlatformTest(unittest.TestCase):
         client = self.client
         self.assertTrue(client.get("/api/auth/me", headers=self.first).json()["is_admin"])
         self.assertFalse(client.get("/api/auth/me", headers=self.other).json()["is_admin"])
-        for url in ("/api/admin/settings","/api/admin/models"):
+        for url in ("/api/admin/settings","/api/admin/models","/api/admin/diagnostics"):
             self.assertEqual(client.get(url).status_code,401)
             self.assertEqual(client.get(url, headers=self.other).status_code,403)
         self.assertEqual(client.put("/api/admin/settings",headers=self.other,json={"temperature":0}).status_code,403)
         with patch.object(config, "ADMIN_IDS", frozenset()):
             self.assertEqual(client.get("/api/admin/settings",headers=self.first).status_code,403)
+
+    def test_diagnostics_reports_missing_languages_and_empty_models(self):
+        from app.modules.ocr import recognize
+
+        with patch.object(recognize, "TESSDATA", config.MODELS_DIR):
+            res = self.client.get("/api/admin/diagnostics", headers=self.first)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.headers["cache-control"], "no-store")
+        self.assertNotIn(str(config.MODELS_DIR), res.text)
+        self.assertNotIn(self.first["Authorization"].split()[1], res.text)
+        report = res.json()
+        checks = {item["id"]: item for item in report["checks"]}
+        self.assertEqual(checks["database"]["status"], "ok")
+        self.assertEqual(checks["ocr"]["status"], "error")
+        self.assertIn("rus", checks["ocr"]["detail"])
+        self.assertIn("eng", checks["ocr"]["detail"])
+        self.assertEqual(checks["gguf"]["status"], "warning")
+        self.assertEqual(report["models"], [
+            {"name": "a.gguf", "size_mb": 0, "loaded": False},
+            {"name": "z.gguf", "size_mb": 0, "loaded": False},
+        ])
 
     def test_per_session_and_logout(self):
         c = self.client

@@ -43,6 +43,14 @@ function logout() {
             <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
             Настройки
           </router-link>
+          <router-link v-if="route.meta.session?.is_admin" to="/diagnostics">
+            <svg viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>
+            Диагностика
+          </router-link>
+          <router-link to="/guide" :class="{ 'router-link-active': route.name === 'guide' }">
+            <svg viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/></svg>
+            Справка
+          </router-link>
         </nav>
         <div class="account">
           <span>{{ route.meta.session?.username || getUsername() }}</span>

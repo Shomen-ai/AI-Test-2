@@ -10,6 +10,7 @@ from .core import config, db
 from .inference import runtime
 from .modules.auth import routes as auth
 from .modules.chat import dialogs_routes, messages_routes, llm_routes
+from .modules.diagnostics import routes as diagnostics
 from .modules.settings import routes as settings
 from .modules.ocr import routes as ocr
 
@@ -41,7 +42,7 @@ app.add_middleware(
 )
 
 # Единая точка подключения модулей. Маршруты регистрируются до раздачи Vue.
-for module in (auth, dialogs_routes, messages_routes, llm_routes, settings, ocr):
+for module in (auth, dialogs_routes, messages_routes, llm_routes, settings, ocr, diagnostics):
     app.include_router(module.router)
 
 

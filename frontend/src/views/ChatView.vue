@@ -2,6 +2,7 @@
 <script setup>
 import { computed, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { api, streamChat } from '../api'
+import { UiAlert, UiButton } from '../shared/ui'
 
 const dialogs = ref([])
 const activeId = ref(null)
@@ -170,22 +171,22 @@ function onComposerKeydown(e) {
   <div class="chat-layout">
     <aside class="sidebar">
       <div class="sidebar-head">
-        <button class="primary" :disabled="locked" @click="updateHistory(newDialog)">
+        <UiButton :disabled="locked" @click="updateHistory(newDialog)">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg>
           Новый диалог
-        </button>
-        <button class="mobile-history" :aria-expanded="historyOpen" aria-controls="history"
-          @click="historyOpen = !historyOpen">{{ historyOpen ? 'Свернуть' : 'История' }}</button>
+        </UiButton>
+        <UiButton variant="secondary" class="mobile-history" :aria-expanded="historyOpen" aria-controls="history"
+          @click="historyOpen = !historyOpen">{{ historyOpen ? 'Свернуть' : 'История' }}</UiButton>
       </div>
       <nav id="history" class="dialog-list" :class="{ open: historyOpen }" aria-label="История диалогов">
         <h2>История</h2>
         <div v-for="d in dialogs" :key="d.id" class="dialog-item" :class="{ active: d.id === activeId }">
-          <button class="dialog-title" :title="d.title" :aria-current="d.id === activeId" :disabled="locked"
-            @click="updateHistory(() => selectDialog(d.id))">{{ d.title }}</button>
-          <button class="del" :aria-label="'Удалить диалог ' + d.title" title="Удалить диалог"
+          <UiButton variant="secondary" class="dialog-title" :title="d.title" :aria-current="d.id === activeId" :disabled="locked"
+            @click="updateHistory(() => selectDialog(d.id))">{{ d.title }}</UiButton>
+          <UiButton variant="secondary" class="del" :aria-label="'Удалить диалог ' + d.title" title="Удалить диалог"
             :disabled="locked" @click="updateHistory(() => removeDialog(d.id))">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3m3 0-1 15H7L6 6m4 4v7m4-7v7"/></svg>
-          </button>
+          </UiButton>
         </div>
         <p v-if="!loading && !dialogs.length" class="hint">Здесь появятся ваши диалоги</p>
       </nav>
@@ -196,8 +197,8 @@ function onComposerKeydown(e) {
         <h1>{{ activeDialog?.title || 'Чат' }}</h1>
         <span v-if="model && !llmWarning" class="model" :title="model">{{ model }}</span>
       </header>
-      <p v-if="llmWarning" class="banner warn" role="status">{{ llmWarning }}</p>
-      <p v-if="error" class="banner error" role="alert">{{ error }}</p>
+      <UiAlert v-if="llmWarning" type="warning">{{ llmWarning }}</UiAlert>
+      <UiAlert v-if="error" type="error">{{ error }}</UiAlert>
 
       <section ref="messagesEl" class="messages" role="log" aria-label="Сообщения" :aria-busy="busy">
         <div v-if="loading && !messages.length" class="empty-chat hint">Загружаем историю…</div>
@@ -228,10 +229,10 @@ function onComposerKeydown(e) {
             <input type="checkbox" v-model="think" :disabled="busy" />Размышления
           </label>
           <span class="key-hint hint">Shift + Enter для переноса строки</span>
-          <button class="primary" :disabled="locked || !draft.trim()">
+          <UiButton type="submit" :loading="busy" :disabled="locked || !draft.trim()">
             {{ busy ? 'Отправлено' : 'Отправить' }}
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
-          </button>
+          </UiButton>
         </div>
       </form>
     </main>

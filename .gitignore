@@ -28,3 +28,7 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+# Комплект для автономной установки и локальные кэши.
+wheelhouse/
+.npm-cache/
+.pip-cache/

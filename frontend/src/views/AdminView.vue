@@ -2,6 +2,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { api } from '../api'
+import { UiAlert, UiButton, UiCard, UiInput, UiSelect } from '../shared/ui'
 
 const values = ref({})
 const saved = ref({})       // снимок сохранённого — по нему считаем изменённые поля
@@ -91,56 +92,31 @@ onMounted(async () => {
   <div class="admin-page">
     <header class="admin-head">
       <h1>Настройки модели</h1>
-
     </header>
     <p class="scope">Изменения действуют только в текущей сессии. После выхода вернутся настройки по умолчанию.</p>
 
-    <p v-if="error" class="banner error">{{ error }}</p>
-    <p v-if="notice" class="banner">{{ notice }}</p>
+    <UiAlert v-if="error" type="error">{{ error }}</UiAlert>
+    <UiAlert v-if="notice" type="success">{{ notice }}</UiAlert>
 
-    <form v-if="spec.length" class="admin-form card" @submit.prevent="save">
-      <label>
-        Модель
-        <select v-model="values.model_name">
-          <option value="">— первая доступная —</option>
-          <option v-for="m in models" :key="m.name" :value="m.name">
-            {{ m.name }} ({{ m.size_mb }} МБ){{ m.loaded ? ' — загружена' : '' }}
-          </option>
-        </select>
-        <small class="hint">Применяется со следующего запроса</small>
-      </label>
-
-      <label>
-        Размер контекста, токенов
-        <input v-model.number="values.n_ctx" type="number" min="512" max="131072" />
-        <small class="hint">Применяется со следующего запроса. Больше контекст — больше видеопамяти</small>
-      </label>
-
-      <label>
-        Слоёв на GPU
-        <input v-model.number="values.n_gpu_layers" type="number" min="-1" max="999" />
-        <small class="hint">Применяется со следующего запроса. −1 — все слои на видеокарте</small>
-      </label>
-
-      <label>
-        Температура
-        <input v-model.number="values.temperature" type="number" min="0" max="2" step="0.1" />
-        <small class="hint">0 — предсказуемо, выше — разнообразнее</small>
-      </label>
-
-      <label>
-        Потолок длины ответа, токенов
-        <input v-model.number="values.max_tokens" type="number" min="1" max="8192" />
-      </label>
-
-      <label>
-        Размышления по умолчанию
-        <select v-model="values.thinking_enabled">
-          <option :value="true">включены</option>
-          <option :value="false">выключены</option>
-        </select>
-        <small class="hint">Пользователь может переключить в чате</small>
-      </label>
+    <UiCard v-if="spec.length" as="form" class="admin-form" @submit.prevent="save">
+      <UiSelect v-model="values.model_name" label="Модель" hint="Применяется со следующего запроса">
+        <option value="">— первая доступная —</option>
+        <option v-for="m in models" :key="m.name" :value="m.name">
+          {{ m.name }} ({{ m.size_mb }} МБ){{ m.loaded ? ' — загружена' : '' }}
+        </option>
+      </UiSelect>
+      <UiInput v-model.number="values.n_ctx" label="Размер контекста, токенов" type="number" min="512" max="131072"
+        hint="Применяется со следующего запроса. Больше контекст — больше видеопамяти" />
+      <UiInput v-model.number="values.n_gpu_layers" label="Слоёв на GPU" type="number" min="-1" max="999"
+        hint="Применяется со следующего запроса. −1 — все слои на видеокарте" />
+      <UiInput v-model.number="values.temperature" label="Температура" type="number" min="0" max="2" step="0.1"
+        hint="0 — предсказуемо, выше — разнообразнее" />
+      <UiInput v-model.number="values.max_tokens" label="Потолок длины ответа, токенов" type="number" min="1" max="8192" />
+      <UiSelect v-model="values.thinking_enabled" label="Размышления по умолчанию"
+        hint="Пользователь может переключить в чате">
+        <option :value="true">включены</option>
+        <option :value="false">выключены</option>
+      </UiSelect>
 
       <div class="wide field">
         <span class="field-title">Модели с поддержкой размышлений</span>
@@ -172,15 +148,15 @@ onMounted(async () => {
       </label>
 
       <div class="admin-actions">
-        <button class="primary" type="submit" :disabled="busy">
+        <UiButton type="submit" :loading="busy">
           {{ busy ? 'Сохраняю…' : 'Сохранить настройки' }}
-        </button>
+        </UiButton>
         <span v-if="coldDirty.length" class="hint warn-text">
           При следующем запросе изменятся параметры — {{ coldDirty.map((k) => titles[k] || k).join(', ') }}
         </span>
         <span v-else-if="dirtyKeys.length" class="hint">Изменений: {{ dirtyKeys.length }}</span>
       </div>
-    </form>
+    </UiCard>
   </div>
 </template>
 
@@ -197,7 +173,7 @@ onMounted(async () => {
 .checks { display: flex; flex-direction: column; gap: 4px; }
 .check { flex-direction: row !important; align-items: center; gap: 8px; font-weight: normal; }
 .check.missing { color: #b26a00; }
-.admin-form small { font-weight: normal; }
+.admin-form :deep(small) { font-weight: normal; }
 .admin-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
 .warn-text { color: #b26a00; }
 @media (max-width: 640px) { .admin-form { grid-template-columns: 1fr; } }

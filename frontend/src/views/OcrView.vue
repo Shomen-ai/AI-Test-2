@@ -2,6 +2,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { recognizeDocument } from '../api'
+import { UiCheckbox, UiFileUpload, UiAlert, UiButton, UiCard } from '../shared/ui'
 
 interface Word {
   line: number
@@ -81,9 +82,7 @@ function filter(checked: boolean) {
   if (index.value < 0) go(pages.value[0] ?? null)
 }
 
-function pick(event: Event) {
-  const input = event.target as HTMLInputElement
-  const next = input.files?.[0]
+function pick(next: File | null) {
   if (!next || busy.value) return
   file.value = next
   force.value = false
@@ -154,53 +153,44 @@ function save(ext: 'md' | 'json') {
       <h1>Распознавание документов</h1>
       <p v-if="!result" class="hint">Извлеките текст, сверьте его с оригиналом и скачайте в Markdown или JSON.</p>
     </div>
-    <section class="card upload" aria-label="Загрузка документа" :aria-busy="busy">
+    <UiCard class="upload" aria-label="Загрузка документа" :aria-busy="busy">
       <div v-if="!result" class="row heading">
         <h2>Загрузите документ</h2>
         <span class="local">Локальная обработка</span>
       </div>
       <div class="row">
-        <label class="picker">
-          <input type="file" aria-label="Выбрать файл" accept=".pdf,.docx,.png,.jpg,.jpeg" :disabled="busy" @change="pick">
-          <svg v-if="!result" aria-hidden="true" width="48" height="48" viewBox="0 0 48 48" fill="none">
-            <rect width="48" height="48" rx="14" fill="var(--soft)"/>
-            <path d="M24 29V13m-7 7 7-7 7 7M12 27v5a3 3 0 0 0 3 3h18a3 3 0 0 0 3-3v-5"
-              stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <strong>{{ file ? file.name : 'Выберите файл или перетащите его сюда' }}</strong>
-          <span>{{ file ? 'Выбрать другой файл' : 'PDF, DOCX, PNG или JPEG · до 20 МиБ · PDF до 60 страниц' }}</span>
-        </label>
-        <label class="force" v-if="kind==='pdf'">
-          <input type="checkbox" v-model="force" :disabled="busy">
-          Распознать все страницы заново, включая страницы с текстовым слоем
-        </label>
-        <button class="primary" :disabled="!file || busy" @click="run">
+        <UiFileUpload :model-value="file" @update:model-value="pick" :compact="!!result"
+          label="Выберите файл или перетащите его сюда" accept=".pdf,.docx,.png,.jpg,.jpeg"
+          hint="PDF, DOCX, PNG или JPEG · до 20 МиБ · PDF до 60 страниц" :disabled="busy" />
+        <UiCheckbox v-if="kind==='pdf'" v-model="force" class="force" :disabled="busy"
+          label="Распознать все страницы заново, включая страницы с текстовым слоем" />
+        <UiButton :disabled="!file" :loading="busy" @click="run">
           {{ busy ? 'Обработка…' : 'Извлечь текст' }}
-        </button>
+        </UiButton>
       </div>
-      <p v-if="error" class="banner error" role="alert">{{ error }}</p>
+      <UiAlert v-if="error" type="error">{{ error }}</UiAlert>
       <span role="status" class="sr">{{ busy ? 'Идёт обработка документа.' : result ? 'Обработка завершена.' : '' }}</span>
-    </section>
+    </UiCard>
 
     <section v-if="result && page" aria-label="Результат">
       <div class="row toolbar">
         <div class="switch">
-          <button :aria-pressed="!fullText" @click="fullText=false">Сверка</button>
-          <button :aria-pressed="fullText" @click="fullText=true">Весь текст</button>
+          <UiButton variant="secondary" :aria-pressed="!fullText" @click="fullText=false">Сверка</UiButton>
+          <UiButton variant="secondary" :aria-pressed="fullText" @click="fullText=true">Весь текст</UiButton>
         </div>
-        <button @click="save('md')">Скачать Markdown</button>
-        <button @click="save('json')">Скачать JSON</button>
+        <UiButton variant="secondary" @click="save('md')">Скачать Markdown</UiButton>
+        <UiButton variant="secondary" @click="save('json')">Скачать JSON</UiButton>
       </div>
-      <pre tabindex="0" v-if="fullText" class="card">{{ result.markdown }}</pre>
-      <div v-else class="card">
+      <UiCard v-if="fullText" as="pre" tabindex="0">{{ result.markdown }}</UiCard>
+      <UiCard v-else as="div">
         <nav class="row" v-if="page.page" aria-label="Страницы">
-          <button aria-label="Предыдущая страница" :disabled="index<=0" @click="go(pages[index-1])">←</button>
+          <UiButton variant="secondary" aria-label="Предыдущая страница" :disabled="index<=0" @click="go(pages[index-1])">←</UiButton>
           <select aria-label="Страница" :value="index" @change="go(pages[($event.target as HTMLSelectElement).selectedIndex])">
             <option v-for="(p,i) in pages" :key="p.page" :value="i">
               Стр. {{ p.page }} из {{ result.pages.length }}{{ p.review ? ' · Сверить' : '' }}
             </option>
           </select>
-          <button aria-label="Следующая страница" :disabled="index>=pages.length-1" @click="go(pages[index+1])">→</button>
+          <UiButton variant="secondary" aria-label="Следующая страница" :disabled="index>=pages.length-1" @click="go(pages[index+1])">→</UiButton>
           <label v-if="reviewPages.length">
             <input type="checkbox" :checked="reviewOnly" @change="filter(($event.target as HTMLInputElement).checked)">
             Только для сверки ({{ reviewPages.length }})
@@ -260,7 +250,7 @@ function save(ext: 'md' | 'json') {
             </div>
           </div>
         </article>
-      </div>
+      </UiCard>
     </section>
   </main>
 </template>
@@ -272,25 +262,17 @@ h2 { font-size: 18px }
 .heading { margin-bottom: 20px }
 .local { color: var(--accent); margin-left: auto; font-size: 13px }
 .local::before { content: '●'; margin-right: 7px }
-.picker:focus-within { outline: 3px solid var(--accent); outline-offset: 3px }
 .primary { padding: 12px 20px }
-.picker svg { display: block; margin: 0 auto 15px }
 .banner { margin: 16px 0 0; overflow-wrap: anywhere }
 input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--accent); vertical-align: middle; margin: 0 5px 2px 0 }
 label, summary { cursor: pointer; font-size: 14px }
 .upload { padding: 16px 20px }
-.picker { flex: 1 1 230px; position: relative; overflow-wrap: anywhere }
-.picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
-.picker span { display: block; color: var(--accent); font-size: 13px }
+.picker { flex: 1 1 230px }
 .force { flex: 1 1 320px }
 main.start { max-width: 740px; padding-top: clamp(32px, 8vh, 90px) }
 .start .upload { padding: clamp(18px, 4vw, 36px) }
 .start .row:not(.heading) { gap: 20px }
 .start .upload > .row:not(.heading) > * { flex: 1 1 100% }
-.start .picker { padding: 52px 14px; text-align: center; border: 1.5px dashed #82a2df; border-radius: var(--radius); background: #f6f9ff }
-.start .picker:hover { background: #ecf1fa }
-.start strong { font-size: 16px; color: var(--accent) }
-.start .picker span { color: #5a5a5a; margin-top: 6px }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .toolbar { margin: 20px 0 14px }
 .switch { display: flex; margin-right: auto; padding: 3px; border-radius: 10px; background: #ebedf3 }

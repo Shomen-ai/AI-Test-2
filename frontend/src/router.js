@@ -13,7 +13,10 @@ const router = createRouter({
     { path: '/login', name: 'login', component: LoginView },
     { path: '/chat', name: 'chat', component: ChatView },
     { path: '/ocr', name: 'ocr', component: OcrView },
-    { path: '/admin', name: 'admin', component: AdminView },
+    { path: '/admin', name: 'admin', component: AdminView, meta: { adminOnly: true } },
+    { path: '/diagnostics', name: 'diagnostics', meta: { adminOnly: true },
+      component: () => import('./views/DiagnosticsView.vue') },
+    { path: '/guide/:chapter?', name: 'guide', component: () => import('./views/GuideView.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/chat' },
   ],
 })
@@ -32,7 +35,7 @@ router.beforeEach(async (to) => {
     to.meta.session = null
   }
   if (getToken() !== token) return getToken() ? '/chat' : '/login'
-  if (to.name === 'admin' && !to.meta.session?.is_admin) return '/chat'
+  if (to.meta.adminOnly && !to.meta.session?.is_admin) return '/chat'
 })
 
 export default router

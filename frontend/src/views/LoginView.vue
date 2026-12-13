@@ -3,6 +3,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, setAuth } from '../api'
+import { UiAlert, UiButton, UiCard, UiInput } from '../shared/ui'
 
 const router = useRouter()
 const mode = ref('login') // 'login' | 'register'
@@ -37,25 +38,21 @@ async function submit() {
 
 <template>
   <div class="login-page">
-    <form class="login-card" @submit.prevent="submit">
+    <UiCard as="form" class="login-card" @submit.prevent="submit">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span>AI Test 2</div>
       <h1>{{ mode === 'login' ? 'Вход в систему' : 'Новый пользователь' }}</h1>
       <div v-if="!ldap" class="tabs">
-        <button type="button" :class="{ active: mode === 'login' }" @click="mode = 'login'">Вход</button>
-        <button type="button" :class="{ active: mode === 'register' }" @click="mode = 'register'">Регистрация</button>
+        <UiButton variant="secondary" :class="{ active: mode === 'login' }" @click="mode = 'login'">Вход</UiButton>
+        <UiButton variant="secondary" :class="{ active: mode === 'register' }" @click="mode = 'register'">Регистрация</UiButton>
       </div>
-      <label>
-        {{ ldap ? 'Доменный логин' : 'Логин' }}
-        <input v-model.trim="username" autocomplete="username" required minlength="3" maxlength="64" />
-      </label>
-      <label>
-        Пароль
-        <input v-model="password" type="password" :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" required minlength="6" />
-      </label>
-      <p v-if="error" class="error">{{ error }}</p>
-      <button class="primary" :disabled="busy">
+      <UiInput v-model.trim="username" :label="ldap ? 'Доменный логин' : 'Логин'"
+        autocomplete="username" required minlength="3" maxlength="64" />
+      <UiInput v-model="password" label="Пароль" type="password"
+        :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" required minlength="6" />
+      <UiAlert v-if="error" type="error">{{ error }}</UiAlert>
+      <UiButton type="submit" :loading="busy">
         {{ busy ? '…' : mode === 'login' ? 'Войти' : 'Создать аккаунт' }}
-      </button>
-    </form>
+      </UiButton>
+    </UiCard>
   </div>
 </template>
