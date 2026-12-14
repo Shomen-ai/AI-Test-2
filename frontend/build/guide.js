@@ -1,5 +1,6 @@
 // Собираем локальный справочник только из перечисленных файлов репозитория.
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { basename } from 'node:path'
 import MarkdownIt from 'markdown-it'
@@ -8,6 +9,7 @@ const chapters = [
   ['overview', 'О проекте', 'README.md'],
   ['setup', 'Установка', 'docs/setup.md'],
   ['architecture', 'Архитектура', 'docs/architecture.md'],
+  ['api', 'REST API', 'docs/api.md'],
   ['development', 'Модули и страницы', 'docs/development.md'],
   ['ui', 'Компоненты UI', 'docs/ui.md'],
   ['checks', 'Проверка работы', 'docs/checks.md'],
@@ -35,7 +37,12 @@ const fence = md.renderer.rules.fence
 md.renderer.rules.fence = (tokens, index, ...args) => {
   const block = fence(tokens, index, ...args)
   if (tokens[index].info.trim() !== 'mermaid') return block
-  return '<details><summary>Исходный текст схемы Mermaid</summary>' + block + '</details>'
+  // Только собственные PNG. Изменённая схема не получает устаревшую иллюстрацию.
+  const hash = createHash('sha256').update(tokens[index].content.trim()).digest('hex').slice(0, 12)
+  const src = '/diagrams/diagram-' + hash + '.png'
+  const image = existsSync(new URL('../public' + src, import.meta.url))
+    ? `<a href="${src}" target="_blank" rel="noopener"><img src="${src}" alt="Открыть схему в полном размере" loading="lazy"></a>` : ''
+  return image + '<details><summary>Исходный текст схемы Mermaid</summary>' + block + '</details>'
 }
 
 export function renderGuide(source) {

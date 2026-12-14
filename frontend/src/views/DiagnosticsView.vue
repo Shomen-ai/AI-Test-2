@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { api } from '../api'
 import { UiCheckbox, UiAlert, UiButton, UiCard } from '../shared/ui'
 import CheckGroup from './diagnostics/CheckGroup.vue'
+import QueueStatus from './diagnostics/QueueStatus.vue'
 
 const report = ref(null)
 const busy = ref(false)
@@ -71,6 +72,7 @@ onUnmounted(() => controller.abort())
         <UiCheckbox v-if="issues" v-model="issuesOnly" :label="'Только требующие внимания (' + issues + ')'" />
         <router-link to="/guide/setup">Как настроить окружение</router-link>
       </div>
+      <QueueStatus v-if="!issuesOnly && report.queues?.length" :queues="report.queues" />
       <div class="groups" :class="{ complete: !issuesOnly }">
         <CheckGroup v-for="[title, rows] in groups" :key="title" :title="title" :rows="rows" />
         <UiCard v-if="!issuesOnly" class="models" title="Локальные модели">

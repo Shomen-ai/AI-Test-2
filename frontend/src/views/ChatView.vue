@@ -119,11 +119,13 @@ async function send() {
     const user = messages.value[offset]
     const assistant = messages.value[offset + 1]
     scrollDown()
+    status.value = 'Ожидание модели…'
     await streamChat(dialog.id, text, {
       signal,
       think: thinkSupported.value ? think.value : undefined,
       onStart(meta) {
         started = true
+        status.value = ''
         if (meta.dialog_title) dialog.title = meta.dialog_title
         if (meta.user_message_id) user.id = meta.user_message_id
       },

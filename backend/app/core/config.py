@@ -54,3 +54,21 @@ CORS_ORIGINS = [
     for o in os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
     if o.strip()
 ]
+
+
+def service_key_hashes(raw: str) -> dict[str, str]:
+    """Отдельный владелец заданий для каждого сервиса. В конфиге только отпечатки."""
+    import re
+    keys = {}
+    for pair in raw.split(",") if raw else []:
+        name, _, digest = pair.strip().partition(":")
+        if (not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", name)
+                or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                or name in keys or digest in keys.values()):
+            raise ValueError("Проверьте SERVICE_KEY_HASHES. Нужны уникальные пары имя:sha256")
+        keys[name] = digest
+    return keys
+
+
+SERVICE_KEY_HASHES = service_key_hashes(os.getenv("SERVICE_KEY_HASHES", ""))
+JOBS_PATH = Path(os.environ["JOBS_PATH"]) if os.getenv("JOBS_PATH") else None

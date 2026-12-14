@@ -1,47 +1,43 @@
-"""Авторизованная загрузка одного документа. PDFium работает строго последовательно."""
-import asyncio
+"""Загрузка документа во временный файл и последовательный запуск PDFium и Tesseract."""
+import tempfile
+
+from anyio import to_thread
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from app.deps import current_user
-from .recognize import EngineUnavailable, InvalidDocument, LIMIT_BYTES, recognize
+from .recognize import EngineUnavailable, InvalidDocument, recognize
+from .upload import store_upload
 
-router = APIRouter(prefix="/api/ocr", tags=["ocr"], dependencies=[Depends(current_user)])
-slot = asyncio.Lock()
-
-
-def worker_finished(job):
-    # При разрыве HTTP-соединения обработчик PDF ещё может работать. Слот освобождает сам поток.
-    slot.release()
-    if not job.cancelled():
-        job.exception()
+router = APIRouter(prefix="/api/ocr", tags=["ocr"])
 
 
 @router.post("/{kind}")
-async def process(request: Request):
-    if slot.locked():
-        return JSONResponse({"error": "Сервис занят. Повторите после завершения проверки."}, status_code=429)
+async def process(kind: str, request: Request, user: dict = Depends(current_user)):
     if request.headers.get("content-type") != "application/octet-stream":
         return JSONResponse({"error": "Ожидается application/octet-stream."}, status_code=415)
-    await slot.acquire()
-    job = None
-    try:
-        data = bytearray()
-        async for chunk in request.stream():
-            if len(data) + len(chunk) > LIMIT_BYTES:
-                return JSONResponse({"error": "Файл превышает 20 МиБ."}, status_code=413)
-            data.extend(chunk)
+
+    # Место определяется до загрузки. Целиком читаем только документ в работе.
+    with request.app.state.queues.reserve("ocr") as turn:
         try:
-            job = asyncio.get_running_loop().run_in_executor(
-                None, recognize, bytes(data), request.path_params["kind"],
-                request.query_params.get("force") == "1", request.query_params.get("preview") == "1")
-            job.add_done_callback(worker_finished)
-            result = await asyncio.shield(job)
+            with await to_thread.run_sync(tempfile.TemporaryFile) as upload:
+                error = await store_upload(request, upload)
+                if error is not None:
+                    return error
+                await turn.wait(request.is_disconnected)
+                # Доступ мог быть отозван во время передачи тела или ожидания.
+                await to_thread.run_sync(current_user, "Bearer " + user["token"])
+                data = await to_thread.run_sync(upload.read)
+        except OSError:
+            return JSONResponse({"error": "Временное хранилище OCR недоступно."}, status_code=503)
+
+        try:
+            result = await turn.run_sync(
+                recognize, data, kind,
+                request.query_params.get("force") == "1", request.query_params.get("preview") == "1",
+            )
             return JSONResponse(result, headers={"Cache-Control": "no-store"})
         except EngineUnavailable as exc:
             return JSONResponse({"error": str(exc)}, status_code=503)
         except InvalidDocument as exc:
             return JSONResponse({"error": str(exc)}, status_code=422)
-    finally:
-        if job is None:
-            slot.release()

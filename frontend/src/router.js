@@ -13,6 +13,7 @@ const router = createRouter({
     { path: '/login', name: 'login', component: LoginView },
     { path: '/chat', name: 'chat', component: ChatView },
     { path: '/ocr', name: 'ocr', component: OcrView },
+    { path: '/contracts', name: 'contracts', component: () => import('./views/ContractsView.vue') },
     { path: '/admin', name: 'admin', component: AdminView, meta: { adminOnly: true } },
     { path: '/diagnostics', name: 'diagnostics', meta: { adminOnly: true },
       component: () => import('./views/DiagnosticsView.vue') },

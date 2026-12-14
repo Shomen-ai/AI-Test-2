@@ -1,7 +1,8 @@
 """Снимок состояния текущего процесса. Одновременно выполняется одна диагностика."""
 import threading
+from anyio import to_thread
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from app.deps import admin_only
@@ -12,10 +13,13 @@ slot = threading.Lock()
 
 
 @router.get("/diagnostics")
-def diagnostics():
+async def diagnostics(request: Request):
     if not slot.acquire(blocking=False):
         raise HTTPException(429, "Диагностика уже выполняется. Повторите запрос позже.")
     try:
-        return JSONResponse(report(), headers={"Cache-Control": "no-store"})
+        # Долгие проверки выполняются вне цикла событий, счётчики читаем в его потоке.
+        data = await to_thread.run_sync(report)
+        data["queues"] = request.app.state.queues.snapshot()
+        return JSONResponse(data, headers={"Cache-Control": "no-store"})
     finally:
         slot.release()

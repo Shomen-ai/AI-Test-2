@@ -169,7 +169,8 @@ function save(ext: 'md' | 'json') {
         </UiButton>
       </div>
       <UiAlert v-if="error" type="error">{{ error }}</UiAlert>
-      <span role="status" class="sr">{{ busy ? 'Идёт обработка документа.' : result ? 'Обработка завершена.' : '' }}</span>
+      <p v-if="busy" role="status" class="hint">Файлы обрабатываются по очереди. Результат появится здесь.</p>
+      <span v-else-if="result" role="status" class="sr">Обработка завершена.</span>
     </UiCard>
 
     <section v-if="result && page" aria-label="Результат">

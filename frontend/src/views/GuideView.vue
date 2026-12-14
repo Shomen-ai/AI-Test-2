@@ -42,6 +42,7 @@ article { padding:clamp(16px,3vw,36px); overflow-wrap:anywhere }
 h1 { margin-bottom:18px }
 .source { font:13px monospace; color:var(--muted); margin-bottom:16px }
 .prose { line-height:1.65 }
+.prose :deep(img) { display:block; max-width:100%; max-height:78vh; margin:16px auto; cursor:zoom-in }
 .prose :deep(h2) { border-top:1px solid var(--line); margin-top:26px; padding-top:16px; font-size:20px }
 .prose :deep(h3) { margin-top:22px; font-size:17px }
 .prose :deep(p) { margin:12px 0 }

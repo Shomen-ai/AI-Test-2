@@ -39,7 +39,7 @@ class PlatformTest(unittest.TestCase):
         home = Path(tmp.name)
         for name in ("a.gguf", "z.gguf"):
             (home / name).touch()
-        self.enterContext(patch.multiple(config, DB_DRIVER="sqlite", SQLITE_PATH=home/"db.sqlite",
+        self.enterContext(patch.multiple(config, DB_DRIVER="sqlite", JOBS_PATH=None, SERVICE_KEY_HASHES={}, SQLITE_PATH=home/"db.sqlite",
                                          ADMIN_IDS=frozenset({1}), MODELS_DIR=home, LDAP_URL=""))
         self.enterContext(patch.object(runtime, "load_model", TestModel))
         self.client = self.enterContext(TestClient(app))

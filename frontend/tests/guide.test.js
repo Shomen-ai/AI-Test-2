@@ -15,3 +15,13 @@ test('Примеры в справке остаются текстом, внеш
   assert.doesNotMatch(result, /<script|<img/)
   assert.match(result, /&lt;script&gt;/)
 })
+
+test('У всех схем из README и архитектуры есть локальные изображения для закрытого контура', async () => {
+  const { readFileSync } = await import('node:fs')
+  for (const file of ['README.md', 'docs/architecture.md']) {
+    const source = readFileSync(new URL('../../' + file, import.meta.url), 'utf8')
+    const html = renderGuide(source)
+    const images = html.match(/<img src="\/diagrams\/diagram-[0-9a-f]{12}\.png"/g) || []
+    assert.equal(images.length, source.match(/^```mermaid/gm).length)
+  }
+})

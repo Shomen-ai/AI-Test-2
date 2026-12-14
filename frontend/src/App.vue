@@ -1,4 +1,4 @@
-<!-- Общая навигация, выход и сохранение экранов чата и OCR в пределах входа. -->
+<!-- Общая навигация, выход и сохранение рабочих экранов в пределах входа. -->
 <script setup>
 import { onBeforeUnmount, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
@@ -39,6 +39,10 @@ function logout() {
             <svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M8 9h8m-8 3h8m-8 3h5"/></svg>
             Распознавание
           </router-link>
+          <router-link to="/contracts">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8l-5-5v5h5M8 12h8M8 16h5"/></svg>
+            Договоры
+          </router-link>
           <router-link v-if="route.meta.session?.is_admin" to="/admin">
             <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
             Настройки
@@ -59,10 +63,18 @@ function logout() {
       </header>
       <div class="content">
         <!-- При выходе ветка целиком размонтируется вместе с кэшем и запросами. -->
-        <KeepAlive include="ChatView,OcrView">
+        <KeepAlive include="ChatView,OcrView,ContractsView">
           <component :is="Component" />
         </KeepAlive>
       </div>
     </div>
   </router-view>
 </template>
+
+<style scoped>
+/* Сохраняем место для имени и выхода в шапке с шестью разделами. */
+@media (min-width:1151px) and (max-width:1380px) {
+  .topbar { gap:20px; padding:0 18px }
+  .sections :deep(a) { padding:0 10px }
+}
+</style>

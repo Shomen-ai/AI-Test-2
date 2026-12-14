@@ -32,8 +32,10 @@ async function request(path, options) {
   }
   const problem = await res.json().catch(() => ({}))
   const message = problem.error || problem.detail
-  throw new Error(typeof message === 'string' ? message :
+  const error = new Error(typeof message === 'string' ? message :
     res.status === 422 ? 'Проверьте значения полей' : 'Ошибка сервера ' + res.status)
+  error.status = res.status
+  throw error
 }
 
 export async function api(path, { method = 'GET', body, signal } = {}) {
@@ -56,14 +58,26 @@ export function getSession() {
   return promise
 }
 
-export async function recognizeDocument(file, force, signal) {
+export function documentKind(file) {
   const kind = file.name.split('.').pop().toLowerCase()
   if (!['pdf','docx','jpg','jpeg','png'].includes(kind)) throw Error('Выберите PDF, DOCX, PNG или JPEG')
-  const url = '/ocr/' + kind + '?force=' + (force ? 1 : 0) + '&preview=1'
+  return kind
+}
+
+async function uploadDocument(url, file, signal) {
   const res = await request(url, {
     method:'POST', signal, body:file, headers:{'Content-Type':'application/octet-stream'},
   })
   return res.json()
+}
+
+export async function recognizeDocument(file, force, signal) {
+  const url = '/ocr/' + documentKind(file) + '?force=' + (force ? 1 : 0) + '&preview=1'
+  return uploadDocument(url, file, signal)
+}
+
+export function queueDocument(file, signal) {
+  return uploadDocument('/v1/ocr/jobs?kind=' + documentKind(file), file, signal)
 }
 
 // SSE поверх POST. Читаем блоки по границам событий, сохраняя значимые пробелы.

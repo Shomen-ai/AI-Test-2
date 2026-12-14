@@ -2,7 +2,7 @@
 import json
 
 from anyio import to_thread
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sse_starlette.sse import EventSourceResponse
 
 from app.deps import current_user, owned_dialog
@@ -22,8 +22,19 @@ def list_messages(dialog: dict = Depends(owned_dialog)):
     return message_service.list_for_dialog(dialog["id"])
 
 
+async def llm_turn(request: Request, dialog: dict = Depends(owned_dialog),
+                   user: dict = Depends(current_user)):
+    # Зависимость живёт до конца SSE. Подсчёт токенов, сводка и генерация занимают одно место.
+    async with request.app.state.queues.slot("llm", disconnected=request.is_disconnected) as turn:
+        if turn.queued:
+            # Пока ждали, пользователь мог выйти или удалить диалог в соседней вкладке.
+            user = await to_thread.run_sync(current_user, "Bearer " + user["token"])
+            dialog = await to_thread.run_sync(owned_dialog, dialog["id"], user)
+        yield dialog
+
+
 @router.post("/dialogs/{dialog_id}/messages")
-async def send_message(body: MessageIn, dialog: dict = Depends(owned_dialog),
+async def send_message(body: MessageIn, dialog: dict = Depends(llm_turn, scope="request"),
                        user: dict = Depends(current_user)):
     dialog_id = dialog["id"]
     settings = await to_thread.run_sync(settings_service.for_session, user)
