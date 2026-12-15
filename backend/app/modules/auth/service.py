@@ -50,14 +50,34 @@ def issue_token(user_id: int) -> str:
     return token
 
 
-def user_id_for(username: str) -> int:
-    """id доменного пользователя; при первом входе заводит строку в DPIS_USERS.
+def _existing_domain_id(username: str) -> int | None:
+    # Старые записи AD могли быть созданы с разным регистром. Не присоединяем
+    # локальные аккаунты и не выбираем произвольно из нескольких совпадений.
+    # LOWER в SQLite работает только для ASCII. Для русских логинов фильтруем
+    # строки той же длины и сравниваем регистр в Python.
+    unicode_sqlite = config.DB_DRIVER == "sqlite" and not username.isascii()
+    condition = "LENGTH(username) = LENGTH(:u)" if unicode_sqlite else "LOWER(username) = LOWER(:u)"
+    rows = db.query_all(
+        f"""SELECT id, username, CASE WHEN password_hash IS NULL AND salt IS NULL
+                                  THEN 1 ELSE 0 END AS is_domain
+            FROM dpis_users WHERE {condition}""",
+        {"u": username},
+    )
+    if unicode_sqlite:
+        rows = [row for row in rows if row["username"].lower() == username]
+    if not rows:
+        return None
+    if len(rows) != 1 or not rows[0]["is_domain"]:
+        raise UserExists(username)
+    return int(rows[0]["id"])
 
-    Пароль не сохраняется — в доменном режиме password_hash/salt пустые.
-    """
-    row = db.query_one("SELECT id FROM dpis_users WHERE username = :u", {"u": username})
-    if row is not None:
-        return int(row["id"])
+
+def user_id_for(username: str) -> int:
+    """Создать запись после успешной проверки AD. Уникальность обеспечивает БД."""
+    username = username.lower()
+    existing = _existing_domain_id(username)
+    if existing is not None:
+        return existing
     try:
         return db.insert_returning_id(
             """
@@ -68,11 +88,16 @@ def user_id_for(username: str) -> int:
             {"username": username},
         )
     except (oracledb.IntegrityError, sqlite3.IntegrityError):
-        # два одновременных первых входа — сосед успел вставить, читаем его строку
-        row = db.query_one("SELECT id FROM dpis_users WHERE username = :u", {"u": username})
-        if row is None:
+        # Два первых входа могли прийти параллельно.
+        existing = _existing_domain_id(username)
+        if existing is None:
             raise
-        return int(row["id"])
+        return existing
+
+
+def username_for(user_id: int) -> str:
+    """Для UPN и NETBIOS возвращаем то же имя, что и /auth/me."""
+    return db.query_one("SELECT username FROM dpis_users WHERE id = :id", {"id": user_id})["username"]
 
 
 def register_local(username: str, password: str) -> int:
@@ -98,9 +123,8 @@ def register_local(username: str, password: str) -> int:
 def authenticate(username: str, password: str) -> int | None:
     """Проверяет пару логин/пароль тем способом, который включён. None — отказ."""
     if ldap_auth.enabled():
-        if ldap_auth.authenticate(username, password) is None:
-            return None
-        return user_id_for(username)
+        person = ldap_auth.authenticate(username, password)
+        return user_id_for(person["username"]) if person else None
 
     row = db.query_one(
         "SELECT id, password_hash, salt FROM dpis_users WHERE username = :u",
@@ -116,11 +140,14 @@ def authenticate(username: str, password: str) -> int | None:
 
 def resolve_token(token: str) -> dict | None:
     """Живая сессия -> {'id', 'username'}; истёкшая или чужая -> None."""
+    # После переключения источника входа токены старого режима не дают доступа.
+    marker = "IS NULL" if ldap_enabled() else "IS NOT NULL"
     row = db.query_one(
         f"""
         SELECT u.id, u.username
         FROM dpis_sessions s JOIN dpis_users u ON u.id = s.user_id
         WHERE s.token = :token AND s.expires_at > {db.now_sql()}
+          AND u.password_hash {marker} AND u.salt {marker}
         """,
         {"token": token},
     )

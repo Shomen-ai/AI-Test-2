@@ -4,33 +4,7 @@ import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { recognizeDocument } from '../api'
 import { UiCheckbox, UiFileUpload, UiAlert, UiButton, UiCard } from '../shared/ui'
 
-interface Word {
-  line: number
-  text: string
-  review: boolean
-  confidence: number
-  bbox: [number, number, number, number]
-}
-
-interface Page {
-  page: number | null
-  method: 'docx' | 'ocr' | 'text'
-  text: string
-  review: boolean
-  review_reasons?: string[]
-  words?: Word[]
-  preview?: string | null
-  raster_size?: [number, number]
-  rotation?: number
-  native_text?: string
-  ocr_text?: string
-  table?: { rows: string[][], irregular: boolean }
-}
-
-interface Recognition {
-  pages: Page[]
-  markdown: string
-}
+import { readRecognition, type Recognition, type Word, type Page } from './ocr/response'
 
 const sources = { docx: 'Документ DOCX', ocr: 'Распознавание OCR', text: 'Текстовый слой PDF' }
 const file = shallowRef<File | null>(null)
@@ -113,9 +87,9 @@ async function run() {
   request = new AbortController()
   const { signal } = request
   try {
-    const data: Recognition = await recognizeDocument(file.value, force.value, signal)
+    const payload = await recognizeDocument(file.value, force.value, signal)
     if (signal.aborted) return
-    if (!data?.pages?.length) throw Error('В документе нет страниц.')
+    const data = readRecognition(payload)
     result.value = data
     fullText.value = false
     reviewOnly.value = false

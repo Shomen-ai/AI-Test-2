@@ -1,90 +1,89 @@
-"""Аутентификация в Active Directory через LDAP.
-
-Включается, когда в .env задан LDAP_URL. Пароли в этом режиме в БД не хранятся
-вообще: проверка — попытка bind'а в каталог под введёнными логином и паролем,
-ровно как Auth::guard('ldap')->attempt() в Laravel.
-
-Зависимость: ldap3 (чистый Python, без C-расширений). В офлайн-бандл она
-изначально не входила — колесо переносится отдельно, см. README.
-"""
+"""Доменный вход по подтверждённому bind. До проверки TLS пароль не передаётся."""
 import logging
+import ssl
 
 from app.core import config
 
 log = logging.getLogger(__name__)
 
 
+class DirectoryUnavailable(Exception):
+    """Отказ соединения или конфигурации. Не раскрываем детали каталога клиенту."""
+
+
 def enabled() -> bool:
-    """LDAP настроен? Если нет — работает прежний вход по паролю из БД."""
     return bool(config.LDAP_URL)
 
 
+def _account(username: str) -> str | None:
+    """Привести разрешённые формы входа к короткому логину одного настроенного домена."""
+    if "\\" in username:
+        domain, _, short = username.partition("\\")
+        if not config.LDAP_NETBIOS or domain.lower() != config.LDAP_NETBIOS.lower():
+            return None
+    elif "@" in username:
+        short, _, domain = username.partition("@")
+        if not config.LDAP_DOMAIN or domain.lower() != config.LDAP_DOMAIN.lower():
+            return None
+    else:
+        short = username
+    if not short or "\\" in short or "@" in short:
+        return None
+    return short
+
+
 def _bind_name(username: str) -> str:
-    """AD принимает user@domain (UPN). Без домена — отдаём логин как есть."""
-    if config.LDAP_DOMAIN and "@" not in username and "\\" not in username:
-        return f"{username}@{config.LDAP_DOMAIN}"
-    return username
+    return f"{username}@{config.LDAP_DOMAIN}" if config.LDAP_DOMAIN else username
 
 
 def authenticate(username: str, password: str) -> dict | None:
-    """Проверяет пару логин/пароль. None — каталог отказал.
-
-    При успехе возвращает атрибуты пользователя: {'username', 'display_name',
-    'email'}. Пустой пароль отсекаем сами: AD на пустой пароль отвечает
-    "unauthenticated bind" — успешным bind'ом без всякой проверки.
-    """
-    if not password:
+    """Подтвердить учётную запись в AD. Пустой пароль способен дать анонимный bind."""
+    short = _account(username)
+    if not short or not password:
         return None
-
     try:
-        from ldap3 import ALL, Connection, Server
+        from ldap3 import NONE, Connection, Server, Tls
         from ldap3.core.exceptions import LDAPException
         from ldap3.utils.conv import escape_filter_chars
-    except ImportError as e:  # pragma: no cover — зависит от машины
-        raise RuntimeError(
-            "LDAP_URL задан, но пакет ldap3 не установлен. "
-            "Перенесите колесо ldap3 (+ pyasn1) и поставьте: "
-            "pip install --no-index --find-links=D:\\transfer\\wheels ldap3"
-        ) from e
+    except ImportError:
+        log.error("Установите ldap3 и pyasn1 из комплекта приложения.")
+        raise DirectoryUnavailable from None
 
-    server = Server(config.LDAP_URL, get_info=ALL, connect_timeout=config.LDAP_TIMEOUT)
     conn = None
     try:
-        conn = Connection(
-            server,
-            user=_bind_name(username),
-            password=password,
-            auto_bind=False,
-            receive_timeout=config.LDAP_TIMEOUT,
-        )
+        tls = Tls(validate=ssl.CERT_REQUIRED, ca_certs_file=config.LDAP_CA_FILE or None)
+        server = Server(config.LDAP_URL, tls=tls, get_info=NONE, connect_timeout=config.LDAP_TIMEOUT)
+        conn = Connection(server, user=_bind_name(short), password=password,
+                          auto_bind=False, auto_referrals=False, receive_timeout=config.LDAP_TIMEOUT)
+        if not server.ssl and not conn.start_tls(read_server_info=False):
+            raise DirectoryUnavailable
         if not conn.bind():
-            log.info("LDAP: отказ для %s (%s)", username, conn.result.get("description"))
             return None
 
-        # Пароль уже подтверждён bind'ом. Атрибуты — необязательная добавка,
-        # поэтому её ошибки не должны превращаться в отказ во входе.
-        person = {"username": username, "display_name": "", "email": ""}
+        # Данные профиля необязательны, ключом БД остаётся проверенный логин.
+        person = {"username": short, "display_name": "", "email": ""}
         if config.LDAP_BASE_DN:
             try:
-                safe = escape_filter_chars(username)
                 conn.search(
                     search_base=config.LDAP_BASE_DN,
-                    search_filter=f"({config.LDAP_USER_ATTR}={safe})",
+                    search_filter=f"({config.LDAP_USER_ATTR}={escape_filter_chars(short)})",
                     attributes=["displayName", "mail"],
                     size_limit=1,
                 )
                 if conn.entries:
                     entry = conn.entries[0]
-                    person["display_name"] = str(entry.displayName or "")
-                    person["email"] = str(entry.mail or "")
-            except LDAPException:
-                log.warning("LDAP: не удалось прочитать атрибуты %s", username, exc_info=True)
+                    person["display_name"] = str(getattr(entry, "displayName", "") or "")
+                    person["email"] = str(getattr(entry, "mail", "") or "")
+            except (LDAPException, OSError):
+                log.warning("LDAP не вернул дополнительные атрибуты.")
         return person
-    except LDAPException:
-        # недоступный контроллер домена, таймаут, кривой BASE_DN — не пускаем,
-        # но и не выдаём наружу подробности каталога
-        log.exception("LDAP: ошибка обращения к каталогу")
-        return None
+    except (LDAPException, OSError, ValueError, DirectoryUnavailable) as exc:
+        # Не журналируем сообщения библиотеки, логин, сетевые адреса или секреты.
+        log.warning("Ошибка соединения с каталогом (%s)", type(exc).__name__)
+        raise DirectoryUnavailable from None
     finally:
-        if conn is not None and conn.bound:
-            conn.unbind()
+        if conn is not None:
+            try:
+                conn.unbind()
+            except (LDAPException, OSError):
+                log.warning("Не удалось штатно закрыть соединение с LDAP.")

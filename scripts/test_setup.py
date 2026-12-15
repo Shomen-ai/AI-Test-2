@@ -41,7 +41,30 @@ class SetupTest(unittest.TestCase):
         self.assertIn("llama_cpp_python", result.stderr)
         self.assertFalse((self.root / ".venv").exists())
 
+    def test_preserves_broken_venv_and_reuses_local_packages(self):
+        old = self.root / ".venv"
+        old.mkdir()
+        (old / "pyvenv.cfg").write_text("home = missing")
+        self.check_install()
+        backup, = self.root.glob(".venv.previous-*")
+        self.assertEqual((backup / "pyvenv.cfg").read_text(), "home = missing")
+
+    def test_bundled_ldap_packages_are_available_to_offline_installer(self):
+        optional = self.root / "backend/offline"
+        optional.mkdir()
+        name = "directory_test-1.0"
+        with zipfile.ZipFile(optional / f"{name}-py3-none-any.whl", "w") as wheel:
+            info = f"{name}.dist-info/"
+            wheel.writestr(info + "WHEEL", "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+            wheel.writestr(info + "METADATA", "Metadata-Version: 2.1\nName: directory-test\nVersion: 1.0\n")
+            wheel.writestr(info + "RECORD", "")
+        (self.root / "backend/requirements.txt").write_text("directory-test==1.0\nsample_local==1.0\n")
+        self.check_install()
+
     def test_installs_only_in_project_without_node(self):
+        self.check_install()
+
+    def check_install(self):
         name = "sample_local-1.0"
         with zipfile.ZipFile(self.root / f"wheelhouse/{name}-py3-none-any.whl", "w") as wheel:
             info = f"{name}.dist-info/"

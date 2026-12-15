@@ -63,6 +63,10 @@ def gpu():
 
 
 def llama():
+    if config.AI_LLM_MODE == "worker":
+        if runtime.worker_available():
+            return "ok", "Процесс модели на 127.0.0.1:8001 доступен. Генерация не запускалась."
+        return "error", "Нет связи с моделью. Проверьте запуск scripts/run_llm.cmd."
     # Изолируем импорт нативной библиотеки. Конструктор Llama не вызывается.
     run_probe(sys.executable, "-I", "-B", "-c", "from llama_cpp import Llama")
     return "ok", "Импорт llama_cpp выполнен. Генерация и ускорение не проверялись."

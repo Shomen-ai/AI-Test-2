@@ -41,6 +41,8 @@ async def send_message(body: MessageIn, dialog: dict = Depends(llm_turn, scope="
     name = llm_client.selected(settings)
     if not name:
         raise HTTPException(503, "Добавьте локальную модель GGUF или выберите доступную модель")
+    if not await to_thread.run_sync(llm_client.worker_available):
+        raise HTTPException(503, "Запустите локальный процесс нейронки и повторите запрос.")
     settings["model_name"] = name
 
     # длинное сообщение отвергаем до записи в базу: иначе в истории

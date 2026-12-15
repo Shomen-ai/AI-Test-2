@@ -1,6 +1,6 @@
 <!-- Общая навигация, выход и сохранение рабочих экранов в пределах входа. -->
 <script setup>
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, clearAuth, getToken, getUsername } from './api'
 
@@ -13,8 +13,24 @@ function syncSession() {
 }
 
 onMounted(() => window.addEventListener('storage', syncSession))
-onBeforeUnmount(() => window.removeEventListener('storage', syncSession))
-router.afterEach(() => { currentToken = getToken() })
+// При первом входе RouterView пуст, пока проверяется сессия или загружается модуль.
+const routeFailed = ref(false)
+const stopError = router.onError(() => { routeFailed.value = true })
+const stopNavigation = router.afterEach((_to, _from, failure) => {
+  if (!failure) {
+    currentToken = getToken()
+    routeFailed.value = false
+  }
+})
+onBeforeUnmount(() => {
+  stopError()
+  stopNavigation()
+  window.removeEventListener('storage', syncSession)
+})
+
+function reload() {
+  location.reload()
+}
 
 function logout() {
   // Запрос уходит с прежним токеном. Закрываем экран сразу, даже без связи.
@@ -26,8 +42,13 @@ function logout() {
 
 <template>
   <router-view v-slot="{ Component, route }">
-    <component v-if="route.name === 'login'" :is="Component" />
-    <div v-else-if="Component" class="workspace">
+    <main v-if="!Component" class="page">
+      <p v-if="routeFailed" role="alert">Не удалось загрузить раздел. Проверьте запуск интерфейса и обновите страницу.</p>
+      <p v-else role="status">Открываем приложение… Если загрузка затянулась, проверьте запуск бэкенда.</p>
+      <button class="primary" @click="reload">Обновить страницу</button>
+    </main>
+    <component v-else-if="route.name === 'login'" :is="Component" />
+    <div v-else class="workspace">
       <header class="topbar">
         <div class="brand"><span class="brand-mark" aria-hidden="true"></span>AI Test 2</div>
         <nav class="sections" aria-label="Разделы">
@@ -62,8 +83,12 @@ function logout() {
         </div>
       </header>
       <div class="content">
+        <p v-if="routeFailed" class="banner error" role="alert">
+          Раздел не загрузился. Сохраните текущую работу и обновите страницу.
+          <button @click="reload">Обновить страницу</button>
+        </p>
         <!-- При выходе ветка целиком размонтируется вместе с кэшем и запросами. -->
-        <KeepAlive include="ChatView,OcrView,ContractsView">
+        <KeepAlive include="ChatView,OcrScreen,ContractsView">
           <component :is="Component" />
         </KeepAlive>
       </div>

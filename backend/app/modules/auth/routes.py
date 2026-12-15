@@ -2,8 +2,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.deps import current_user
-from app.modules.auth.schemas import AuthMode, AuthOut, Credentials, OkOut, UserOut
-from . import service as auth_service
+from app.modules.auth.schemas import AuthMode, AuthOut, Credentials, LoginCredentials, OkOut, UserOut
+from . import ldap_auth, service as auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -29,11 +29,17 @@ def register(body: Credentials):
 
 
 @router.post("/login", response_model=AuthOut)
-def login(body: Credentials):
-    user_id = auth_service.authenticate(body.username, body.password)
+def login(body: LoginCredentials):
+    try:
+        user_id = auth_service.authenticate(body.username, body.password)
+    except ldap_auth.DirectoryUnavailable:
+        raise HTTPException(503, "Доменный вход недоступен. Обратитесь к администратору.") from None
+    except auth_service.UserExists:
+        raise HTTPException(409, "Конфликт имён учётных записей. Обратитесь к администратору.") from None
     if user_id is None:
         raise HTTPException(status_code=401, detail="Неверный логин или пароль")
-    return AuthOut(token=auth_service.issue_token(user_id), username=body.username)
+    username = auth_service.username_for(user_id) if auth_service.ldap_enabled() else body.username
+    return AuthOut(token=auth_service.issue_token(user_id), username=username)
 
 
 @router.get("/me", response_model=UserOut)

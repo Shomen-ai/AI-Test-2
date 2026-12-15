@@ -21,6 +21,9 @@ if DB_DRIVER not in ("sqlite", "oracle"):
     raise ValueError("DB_DRIVER: sqlite или oracle")
 SQLITE_PATH = Path(os.getenv("SQLITE_PATH", ROOT / "data" / "local.sqlite"))
 MODELS_DIR = Path(os.getenv("MODELS_DIR", ROOT / "data" / "models"))
+AI_LLM_MODE = os.getenv("AI_LLM_MODE", "embedded").lower()
+if AI_LLM_MODE not in ("embedded", "worker"):
+    raise ValueError("AI_LLM_MODE должен быть embedded или worker")
 TESSDATA = Path(os.getenv("OCR_TESSDATA", ROOT / "data" / "tessdata"))
 
 
@@ -37,6 +40,8 @@ LDAP_URL = os.getenv("LDAP_URL", "")  # ldap://dc.example.local:389 (или ldap
 LDAP_DOMAIN = os.getenv("LDAP_DOMAIN", "")  # example.local — логин уходит как user@domain
 LDAP_BASE_DN = os.getenv("LDAP_BASE_DN", "")  # пусто = не искать атрибуты, только проверить пароль
 LDAP_USER_ATTR = os.getenv("LDAP_USER_ATTR", "sAMAccountName")
+LDAP_NETBIOS = os.getenv("LDAP_NETBIOS", "")
+LDAP_CA_FILE = os.getenv("LDAP_CA_FILE", "")
 LDAP_TIMEOUT = int(os.getenv("LDAP_TIMEOUT", "10"))
 
 # Сессии

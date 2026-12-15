@@ -3,7 +3,7 @@ import { createRouter, createWebHashHistory } from 'vue-router'
 import { getSession, getToken } from './api'
 import LoginView from './views/LoginView.vue'
 import ChatView from './views/ChatView.vue'
-import OcrView from './views/OcrView.vue'
+import OcrScreen from './views/ocr/OcrScreen.vue'
 import AdminView from './views/AdminView.vue'
 
 // На изолированной машине статику отдаёт FastAPI без серверных перенаправлений.
@@ -12,7 +12,7 @@ const router = createRouter({
   routes: [
     { path: '/login', name: 'login', component: LoginView },
     { path: '/chat', name: 'chat', component: ChatView },
-    { path: '/ocr', name: 'ocr', component: OcrView },
+    { path: '/ocr', name: 'ocr', component: OcrScreen },
     { path: '/contracts', name: 'contracts', component: () => import('./views/ContractsView.vue') },
     { path: '/admin', name: 'admin', component: AdminView, meta: { adminOnly: true } },
     { path: '/diagnostics', name: 'diagnostics', meta: { adminOnly: true },

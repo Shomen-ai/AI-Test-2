@@ -1,9 +1,10 @@
 """Одна локальная GGUF-модель. Выбор весов и работа с ними сериализованы для одной GPU."""
 import asyncio
 import threading
-from pathlib import Path
+from contextlib import aclosing
 
 from app.core import config
+from . import transport
 
 _lock = threading.Lock()
 _model = None
@@ -29,9 +30,22 @@ def selected(settings):
     return name if name in catalog else None
 
 
+def worker_available():
+    return config.AI_LLM_MODE != "worker" or transport.status() is not None
+
+
+def loaded_model():
+    active = _active
+    return active[0] if active else None
+
+
 def list_models():
+    if config.AI_LLM_MODE == "worker":
+        current = (transport.status() or {}).get("loaded")
+    else:
+        current = loaded_model()
     return [{"name": name, "size_mb": round(p.stat().st_size/1_000_000),
-             "loaded": bool(_active and _active[0] == name)} for name,p in files().items()]
+             "loaded": current == name} for name,p in files().items()]
 
 
 def _ensure(settings):
@@ -60,6 +74,12 @@ def close():
 
 
 async def tokenize(texts, settings):
+    if config.AI_LLM_MODE == "worker":
+        return await transport.tokenize(texts, settings)
+    return await local_tokenize(texts, settings)
+
+
+async def local_tokenize(texts, settings):
     def measure():
         with _lock:
             model = _ensure(settings)
@@ -68,6 +88,14 @@ async def tokenize(texts, settings):
 
 
 async def stream_chat(messages, settings, *, max_tokens=None, temperature=None):
+    # При остановке отдельного процесса вторую модель в процессе API не загружаем.
+    generate = transport.stream_chat if config.AI_LLM_MODE == "worker" else local_stream_chat
+    async with aclosing(generate(messages, settings, max_tokens=max_tokens, temperature=temperature)) as stream:
+        async for part in stream:
+            yield part
+
+
+async def local_stream_chat(messages, settings, *, max_tokens=None, temperature=None):
     """Рабочий поток владеет моделью до конца генерации, включая отмену SSE."""
     loop = asyncio.get_running_loop()
     queue = asyncio.Queue()

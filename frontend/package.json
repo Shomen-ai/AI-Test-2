@@ -5,6 +5,9 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node build/prepare.js",
+    "pretest": "node build/prepare.js",
+    "prebuild": "node build/prepare.js",
     "dev": "vite",
     "test": "node --test",
     "build": "vite build",

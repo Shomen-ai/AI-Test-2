@@ -12,6 +12,8 @@ router = APIRouter(prefix="/api/llm", tags=["chat"])
 def health(user: dict = Depends(current_user)):
     values = settings.for_session(user)
     name = runtime.selected(values)
-    return {"ok": bool(name), "loaded": name,
+    available = runtime.worker_available()
+    return {"ok": bool(name) and available, "loaded": name if available else None,
+            "worker_available": available,
             "thinking_supported": thinking.supports(name, values),
             "thinking_default": values["thinking_enabled"]}

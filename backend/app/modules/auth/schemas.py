@@ -7,6 +7,14 @@ class Credentials(BaseModel):
     password: str = Field(min_length=6, max_length=128)
 
 
+class LoginCredentials(Credentials):
+    """Допустимы короткий логин, пользователь@домен и NETBIOS\\пользователь."""
+    username: str = Field(
+        min_length=3, max_length=320,
+        pattern=r"^(?:[A-Za-zА-Яа-я0-9_.-]{1,64}\\)?[A-Za-zА-Яа-я0-9_.-]{1,64}(?:@[A-Za-z0-9.-]{1,255})?$",
+    )
+
+
 class AuthOut(BaseModel):
     token: str
     username: str

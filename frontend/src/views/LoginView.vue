@@ -11,16 +11,26 @@ const username = ref('')
 const password = ref('')
 const error = ref('')
 const busy = ref(false)
-// в доменном режиме регистрации нет — учётки приходят из Active Directory
-const ldap = ref(false)
+// До ответа сервера не показываем локальную регистрацию на доменной машине.
+const ldap = ref(null)
+const checking = ref(false)
 
-onMounted(async () => {
+async function loadMode() {
+  checking.value = true
+  error.value = ''
   try {
     ldap.value = (await api('/auth/mode')).ldap
-  } catch { /* backend старой версии — оставляем вкладку регистрации */ }
-})
+  } catch {
+    error.value = 'Не удалось определить способ входа. Убедитесь, что сервер запущен.'
+  } finally {
+    checking.value = false
+  }
+}
+
+onMounted(loadMode)
 
 async function submit() {
+  if (busy.value || ldap.value === null) return
   error.value = ''
   busy.value = true
   try {
@@ -30,6 +40,7 @@ async function submit() {
     router.push('/chat')
   } catch (e) {
     error.value = e.message
+    password.value = ''
   } finally {
     busy.value = false
   }
@@ -41,16 +52,20 @@ async function submit() {
     <UiCard as="form" class="login-card" @submit.prevent="submit">
       <div class="brand"><span class="brand-mark" aria-hidden="true"></span>AI Test 2</div>
       <h1>{{ mode === 'login' ? 'Вход в систему' : 'Новый пользователь' }}</h1>
-      <div v-if="!ldap" class="tabs">
+      <p v-if="ldap" class="hint">Войдите с учётной записью Active Directory. При первом входе профиль создастся автоматически.</p>
+      <div v-if="ldap === false" class="tabs">
         <UiButton variant="secondary" :class="{ active: mode === 'login' }" @click="mode = 'login'">Вход</UiButton>
         <UiButton variant="secondary" :class="{ active: mode === 'register' }" @click="mode = 'register'">Регистрация</UiButton>
       </div>
       <UiInput v-model.trim="username" :label="ldap ? 'Доменный логин' : 'Логин'"
-        autocomplete="username" required minlength="3" maxlength="64" />
+        autocomplete="username" required minlength="3" :maxlength="ldap ? 320 : 64" />
       <UiInput v-model="password" label="Пароль" type="password"
         :autocomplete="mode === 'login' ? 'current-password' : 'new-password'" required minlength="6" />
       <UiAlert v-if="error" type="error">{{ error }}</UiAlert>
-      <UiButton type="submit" :loading="busy">
+      <UiButton v-if="ldap === null" :loading="checking" @click="loadMode">
+        {{ checking ? 'Проверяем подключение…' : 'Повторить подключение' }}
+      </UiButton>
+      <UiButton v-else type="submit" :loading="busy">
         {{ busy ? '…' : mode === 'login' ? 'Войти' : 'Создать аккаунт' }}
       </UiButton>
     </UiCard>

@@ -33,7 +33,9 @@ onActivated(async () => {
   try {
     const res = await api('/llm/health', { signal })
     if (request !== healthRequest) return
-    llmWarning.value = res.ok ? '' : 'Локальная модель недоступна. Проверьте каталог GGUF.'
+    llmWarning.value = res.worker_available === false
+      ? 'Сервер модели недоступен. Запустите scripts/run_llm.cmd и обновите страницу.'
+      : res.ok ? '' : 'Локальная модель недоступна. Проверьте каталог GGUF.'
     model.value = res.loaded || ''
     thinkSupported.value = !!res.thinking_supported
     const settings = JSON.stringify([res.loaded, res.thinking_supported, res.thinking_default])
